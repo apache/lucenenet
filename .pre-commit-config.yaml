@@ -184,7 +184,7 @@ repos:
         additional_dependencies: ['bandit[toml]']
         priority: 50
   - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: cbcdc463be5464e25e3e955a511599a67b9b987f # frozen: v0.50.0
+    rev: bf6d1792b8bc7f6cc93f10cc27735a4cb0c38e47 # frozen: v0.50.1
     hooks:
       - id: markdownlint
         name: run markdownlint
