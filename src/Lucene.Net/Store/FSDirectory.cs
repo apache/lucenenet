@@ -149,20 +149,18 @@ namespace Lucene.Net.Store
         /// best implementation given the current environment.
         /// The directory returned uses the <see cref="NativeFSLockFactory"/>.
         ///
-        /// <para/>Currently this returns <see cref="MMapDirectory"/> for most Solaris
-        /// and Windows 64-bit runtimes, <see cref="NIOFSDirectory"/> for other
-        /// non-Windows runtimes, and <see cref="SimpleFSDirectory"/> for other
-        /// runtimes on Windows. It is highly recommended that you consult the
-        /// implementation's documentation for your platform before
-        /// using this method.
+        /// <para/>Currently this returns <see cref="MMapDirectory"/> on all 64-bit
+        /// runtimes, including Windows, Linux and macOS, and
+        /// <see cref="SimpleFSDirectory"/> on 32-bit runtimes. These defaults are
+        /// based on Lucene.NET read performance and available virtual address space.
+        /// It is highly recommended that you consult the implementation's
+        /// documentation for your platform before using this method.
         ///
         /// <para/><b>NOTE</b>: this method may suddenly change which
         /// implementation is returned from release to release, in
         /// the event that higher performance defaults become
         /// possible; if the precise implementation is important to
-        /// your application, please instantiate it directly,
-        /// instead. For optimal performance you should consider using
-        /// <see cref="MMapDirectory"/> on 64 bit runtimes.
+        /// your application, please instantiate it directly instead.
         ///
         /// <para/>See <see cref="FSDirectory"/>.
         /// </summary>
@@ -188,18 +186,14 @@ namespace Lucene.Net.Store
         /// </summary>
         public static FSDirectory Open(DirectoryInfo path, LockFactory lockFactory)
         {
-            if ((Constants.WINDOWS || Constants.SUN_OS || Constants.LINUX) && Constants.RUNTIME_IS_64BIT /*&&
-                MMapDirectory.UNMAP_SUPPORTED*/) // LUCENENET specific - unmap hack not needed
+            // LUCENENET specific: prefer memory mapping on 64-bit runtimes on every OS.
+            if (Constants.RUNTIME_IS_64BIT)
             {
                 return new MMapDirectory(path, lockFactory);
             }
-            else if (Constants.WINDOWS)
-            {
-                return new SimpleFSDirectory(path, lockFactory);
-            }
             else
             {
-                return new NIOFSDirectory(path, lockFactory);
+                return new SimpleFSDirectory(path, lockFactory);
             }
         }
 

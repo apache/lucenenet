@@ -37,6 +37,22 @@ namespace Lucene.Net.Store
     public class TestDirectory : LuceneTestCase
     {
         [Test]
+        [LuceneNetSpecific]
+        public virtual void TestFSDirectoryOpenDefaults()
+        {
+            DirectoryInfo path = CreateTempDir("fsDirectoryOpenDefaults");
+            using FSDirectory dir = FSDirectory.Open(path);
+            if (Constants.RUNTIME_IS_64BIT)
+            {
+                Assert.IsTrue(dir is MMapDirectory);
+            }
+            else
+            {
+                Assert.IsTrue(dir is SimpleFSDirectory);
+            }
+        }
+
+        [Test]
         public virtual void TestDetectClose()
         {
             DirectoryInfo tempDir = CreateTempDir(GetType().Name);
