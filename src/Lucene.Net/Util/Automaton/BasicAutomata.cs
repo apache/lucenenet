@@ -259,7 +259,7 @@ namespace Lucene.Net.Util.Automaton
             Span<char> x = stackalloc char[12];
             Span<char> y = stackalloc char[12];
             if (!Integer.TryFormat(min, x, out int xLength, provider: CultureInfo.InvariantCulture))
-                throw new InvalidOperationException("min requires more than 12 characters"); // LUCNENET: Should never happen
+                throw new InvalidOperationException("min requires more than 12 characters"); // LUCENENET: Should never happen
             if (!Integer.TryFormat(max, y, out int yLength, provider: CultureInfo.InvariantCulture))
                 throw new InvalidOperationException("max requires more than 12 characters"); // LUCNENET: Should never happen
 
