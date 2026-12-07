@@ -37,7 +37,7 @@ namespace Lucene.Net.Store
     public class TestDirectory : LuceneTestCase
     {
         [Test]
-        [LuceneNetSpecific]
+        [LuceneNetSpecific] // LUCENENET: Changed Lucene's defaults based on .NET benchmarks. See: https://github.com/apache/lucenenet/issues/1301#issuecomment-6245506691
         public virtual void TestFSDirectoryOpenDefaults()
         {
             DirectoryInfo path = CreateTempDir("fsDirectoryOpenDefaults");

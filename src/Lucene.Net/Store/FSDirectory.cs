@@ -186,7 +186,7 @@ namespace Lucene.Net.Store
         /// </summary>
         public static FSDirectory Open(DirectoryInfo path, LockFactory lockFactory)
         {
-            // LUCENENET specific: prefer memory mapping on 64-bit runtimes on every OS.
+            // LUCENENET: Changed Lucene's defaults based on .NET benchmarks. See: https://github.com/apache/lucenenet/issues/1301#issuecomment-6245506691
             if (Constants.RUNTIME_IS_64BIT)
             {
                 return new MMapDirectory(path, lockFactory);
