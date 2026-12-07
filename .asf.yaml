@@ -43,6 +43,10 @@ github:
     merge: false
     rebase: true
 
+  copilot_code_review:
+    enabled: true
+    review_drafts: true
+
   rulesets:
     - name: "Main Branch Protection"
       type: branch
