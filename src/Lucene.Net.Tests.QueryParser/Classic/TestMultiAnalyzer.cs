@@ -103,7 +103,7 @@ namespace Lucene.Net.QueryParsers.Classic
             DumbQueryParser qp = new DumbQueryParser("", new MultiAnalyzer());
             qp.PhraseSlop = (99); // modified default slop
 
-            // direct call to (super's) getFieldQuery to demonstrate differnce
+            // direct call to (super's) getFieldQuery to demonstrate difference
             // between phrase and multiphrase with modified default slop
             assertEquals("\"foo bar\"~99",
                          qp.GetSuperFieldQuery("", "foo bar", true).toString());
@@ -111,7 +111,7 @@ namespace Lucene.Net.QueryParsers.Classic
                          qp.GetSuperFieldQuery("", "multi bar", true).toString());
 
 
-            // ask sublcass to parse phrase with modified default slop
+            // ask subclass to parse phrase with modified default slop
             assertEquals("\"(multi multi2) foo\"~99 bar",
                          qp.Parse("\"multi foo\" bar").toString());
 
