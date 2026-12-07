@@ -552,7 +552,7 @@ namespace Lucene.Net.Analysis.Cn.Smart.Hhmm
         /// </summary>
         private bool SetTableIndex(char c, int j)
         {
-            int index = GetAvaliableTableIndex(c);
+            int index = GetAvailableTableIndex(c);
             if (index != -1)
             {
                 charIndexTable[index] = c;
@@ -563,7 +563,7 @@ namespace Lucene.Net.Analysis.Cn.Smart.Hhmm
                 return false;
         }
 
-        private short GetAvaliableTableIndex(char c)
+        private short GetAvailableTableIndex(char c)
         {
             int hash1 = (int)(Hash1(c) % PRIME_INDEX_LENGTH);
             int hash2 = Hash2(c) % PRIME_INDEX_LENGTH;
