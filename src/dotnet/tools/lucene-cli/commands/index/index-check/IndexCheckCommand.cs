@@ -72,7 +72,7 @@ namespace Lucene.Net.Cli
                 args.Add("-crossCheckTermVectors");
             }
 
-            // get vebose option
+            // get verbose option
             var verboseOption = cmd.GetOption<VerboseOption>();
             if (verboseOption != null && verboseOption.HasValue())
             {

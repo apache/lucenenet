@@ -197,7 +197,7 @@ namespace Lucene.Net.Codecs.MockRandom
                 {
                     Console.WriteLine("MockRandomCodec: writing Standard postings");
                 }
-                // TODO: randomize variables like acceptibleOverHead?!
+                // TODO: randomize variables like acceptableOverHead?!
                 postingsWriter = new Lucene41PostingsWriter(state, skipInterval);
             }
 

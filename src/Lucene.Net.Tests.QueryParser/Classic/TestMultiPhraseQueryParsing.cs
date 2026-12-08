@@ -107,7 +107,7 @@ namespace Lucene.Net.QueryParsers.Classic
             };
 
             QueryParser qp = new QueryParser(TEST_VERSION_CURRENT, "field", new CannedAnalyzer(INCR_0_QUERY_TOKENS_AND));
-            Query q = qp.Parse("\"this text is acually ignored\"");
+            Query q = qp.Parse("\"this text is actually ignored\"");
             assertTrue("wrong query type!", q is MultiPhraseQuery);
 
             MultiPhraseQuery multiPhraseQuery = new MultiPhraseQuery();
