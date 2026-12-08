@@ -174,15 +174,19 @@ namespace Lucene.Net.Support
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Copy<T>(T[] sourceArray, T[] destinationArray, int length)
         {
+            if (sourceArray is null)
+                throw new ArgumentNullException(nameof(sourceArray));
+            if (destinationArray is null)
+                throw new ArgumentNullException(nameof(destinationArray));
+            if (length < 0)
+                throw new ArgumentOutOfRangeException(nameof(length), "Non-negative number required.");
+            if (length > sourceArray.Length)
+                throw new ArgumentException("Source array was not long enough. Check the source index, length, and the array's lower bounds.");
+            if (length > destinationArray.Length)
+                throw new ArgumentException("Destination array was not long enough. Check the destination index, length, and the array's lower bounds.");
+
             if (length == 0)
                 return;
-
-            if (Debugging.AssertsEnabled) // LUCENENET: Since this is internal, we are relying on Debugging.Assert to ensure the values passed in are correct.
-            {
-                Debugging.Assert(sourceArray is not null);
-                Debugging.Assert(destinationArray is not null);
-                Debugging.Assert(length >= 0 || length <= sourceArray.Length || length <= destinationArray.Length);
-            }
 
             ArrayCopier<T>.Default.Copy(sourceArray, sourceIndex: 0, destinationArray, destinationIndex: 0, length);
         }
@@ -206,17 +210,23 @@ namespace Lucene.Net.Support
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Copy<T>(T[] sourceArray, int sourceIndex, T[] destinationArray, int destinationIndex, int length)
         {
+            if (sourceArray is null)
+                throw new ArgumentNullException(nameof(sourceArray));
+            if (destinationArray is null)
+                throw new ArgumentNullException(nameof(destinationArray));
+            if (length < 0)
+                throw new ArgumentOutOfRangeException(nameof(length), "Non-negative number required.");
+            if (sourceIndex < 0)
+                throw new ArgumentOutOfRangeException(nameof(sourceIndex), "Non-negative number required.");
+            if (destinationIndex < 0)
+                throw new ArgumentOutOfRangeException(nameof(destinationIndex), "Non-negative number required.");
+            if (sourceIndex > sourceArray.Length - length)
+                throw new ArgumentException("Source array was not long enough. Check the source index, length, and the array's lower bounds.");
+            if (destinationIndex > destinationArray.Length - length)
+                throw new ArgumentException("Destination array was not long enough. Check the destination index, length, and the array's lower bounds.");
+
             if (length == 0)
                 return;
-
-            if (Debugging.AssertsEnabled) // LUCENENET: Since this is internal, we are relying on Debugging.Assert to ensure the values passed in are correct.
-            {
-                Debugging.Assert(sourceArray is not null);
-                Debugging.Assert(destinationArray is not null);
-                Debugging.Assert(sourceIndex >= 0 || sourceIndex <= sourceArray.Length - length);
-                Debugging.Assert(destinationIndex >= 0 || destinationIndex <= destinationArray.Length - length);
-                Debugging.Assert(length >= 0 || length < sourceArray.Length || length < destinationArray.Length);
-            }
 
             ArrayCopier<T>.Default.Copy(sourceArray, sourceIndex, destinationArray, destinationIndex, length);
         }
