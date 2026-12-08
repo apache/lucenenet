@@ -118,7 +118,7 @@ namespace Lucene.Net.Index
         }
 
         [Test]
-        public virtual void TestAccquireReleaseRace()
+        public virtual void TestAcquireReleaseRace()
         {
             DocumentsWriterStallControl ctrl = new DocumentsWriterStallControl();
             ctrl.UpdateStalled(false);

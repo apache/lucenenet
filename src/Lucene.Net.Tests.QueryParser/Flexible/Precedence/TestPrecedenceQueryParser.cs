@@ -295,7 +295,7 @@ namespace Lucene.Net.QueryParsers.Flexible.Precedence
         [Test]
         public void TestNumber()
         {
-            // The numbers go away because SimpleAnalzyer ignores them
+            // The numbers go away because SimpleAnalyzer ignores them
             assertQueryEquals("3", null, "");
             assertQueryEquals("term 1.0 1 2", null, "term");
             assertQueryEquals("term term1 term2", null, "term term term");
