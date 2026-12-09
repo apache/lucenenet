@@ -245,6 +245,9 @@ if ($? -and $DisableBuild -eq $false) {
     #      original order, one at a time, and core/codecs are rebuilt in the last wave to pick up the
     #      xref maps that did not exist yet on their first pass (the "intentional duplicates").
     #   2. icu must precede highlighter, and queryparser/analysis-common must precede demo.
+    #   3. grouping must precede join, and queryparser must precede memory.
+    #   4. icu and highlighter have circular xref maps, so icu is rebuilt in the last waves to pick up
+    #      the highlighter xref map.
     $DocFxBuildWaves = @(
         , @("docfx.codecs.json")
         , @("docfx.core.json")
@@ -262,8 +265,6 @@ if ($? -and $DisableBuild -eq $false) {
             "docfx.facet.json",
             "docfx.grouping.json",
             "docfx.icu.json",
-            "docfx.join.json",
-            "docfx.memory.json",
             "docfx.misc.json",
             "docfx.queries.json",
             "docfx.queryparser.json",
@@ -273,9 +274,9 @@ if ($? -and $DisableBuild -eq $false) {
             "docfx.suggest.json",
             "docfx.test-framework.json"
         )
-        , @("docfx.highlighter.json", "docfx.demo.json")
+        , @("docfx.highlighter.json", "docfx.demo.json", "docfx.join.json", "docfx.memory.json")
         # intentional duplicates - see note above
-        , @("docfx.codecs.json")
+        , @("docfx.icu.json", "docfx.codecs.json")
         , @("docfx.core.json")
     )
 
