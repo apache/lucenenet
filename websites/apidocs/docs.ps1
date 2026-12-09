@@ -17,6 +17,9 @@
 #
 # -----------------------------------------------------------------------------------
 
+# PositionalBinding is disabled so that a mistyped switch (for example "BaseUrl" without the leading "-")
+# fails with a clear PowerShell error instead of silently being bound to another parameter.
+[CmdletBinding(PositionalBinding = $false)]
 param (
     [Parameter(Mandatory)]
     [ValidatePattern('\d+?\.\d+?\.\d+?(?:\.\d+?)?(?:-\w+)?')]
@@ -26,8 +29,9 @@ param (
     [switch] $DisableMetaData = $false,
     [switch] $DisableBuild = $false,
     [switch] $DisablePlugins = $false,
-    # LogLevel can be: Diagnostic, Verbose, Info, Warning, Error
+    # Validated here because docfx exits with -1 and no output when given a --logLevel it can't parse.
     [Parameter(Mandatory = $false)]
+    [ValidateSet('Diagnostic', 'Verbose', 'Info', 'Suggestion', 'Warning', 'Error')]
     [string] $LogLevel = 'Warning',
     [Parameter(Mandatory = $false)]
     [string] $BaseUrl = 'https://lucenenet.apache.org/docs/',
@@ -168,12 +172,14 @@ if ($? -and $DisableMetaData -eq $false) {
     # Restore the whole solution once up front so that each `docfx metadata` invocation below can be
     # passed --noRestore. Otherwise docfx runs a NuGet restore for every project it inspects, which
     # repeats the same restore work ~30 times (once per config in $DocFxJsonMeta).
-    # NOTE: The TargetFramework here must match the one in the "properties" section of each docfx.*.json.
+    # NOTE: This intentionally restores all target frameworks rather than only the one docfx uses, so
+    # that each project's obj/project.assets.json is left usable for `dotnet build --no-restore` of
+    # any target framework afterward.
     Write-Host "Restoring $SolutionFile for API metadata..."
     $PreviousLocation = Get-Location
     Set-Location $RepoRoot
     try {
-        & dotnet restore "$SolutionFile" -p:TargetFramework=net10.0
+        & dotnet restore "$SolutionFile"
         if (-not $?) { throw "Failed to restore $SolutionFile" }
     } finally {
         Set-Location $PreviousLocation
