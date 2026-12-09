@@ -42,7 +42,7 @@ param (
     [Parameter(Mandatory = $false)]
     [int] $maximumParallelJobs = [Math]::Max(1, [Math]::Min(8, [Environment]::ProcessorCount - 1))
 )
-$MinimumSdkVersion = "8.0.100" # Minimum Required .NET SDK (must not be a pre-release)
+$MinimumSdkVersion = "11.0.100" # Minimum Required .NET SDK (must not be a pre-release)
 
 $ErrorActionPreference = "Stop"
 
@@ -51,6 +51,18 @@ $ErrorActionPreference = "Stop"
 # error, so check for it up front and explain what is needed.
 if ($PSVersionTable.PSVersion.Major -lt 7) {
     throw "PowerShell 7 or higher is required to build the API docs (found $($PSVersionTable.PSVersion)). Run this script with 'pwsh' instead of 'powershell'."
+}
+
+# Check the .NET SDK version up front, regardless of which build steps are enabled. The API metadata
+# step compiles the source with the SDK's MSBuild, and the source uses a C# language version that
+# older SDKs do not support, which otherwise fails with confusing compiler errors.
+$SdkVersion = ((& dotnet --version) | Out-String).Trim()
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet command was not found. Please install .NET $MinimumSdkVersion or higher SDK and make sure it is in your PATH."
+}
+$ReleaseVersion = if ($SdkVersion.Contains('-')) { "$SdkVersion".Substring(0, "$SdkVersion".IndexOf('-')) } else { $SdkVersion }
+if ([version]$ReleaseVersion -lt ([version]$MinimumSdkVersion)) {
+    throw "Minimum .NET SDK $MinimumSdkVersion required. Current SDK version is $ReleaseVersion. Please install the required SDK before running the command."
 }
 
 # if the base URL is the lucene live site default value we also need to include the version
@@ -100,16 +112,6 @@ if ($Clean) {
 # Build our custom docfx tools
 
 if ($DisablePlugins -eq $false) {
-     # Check prerequisites
-    $SdkVersion = ((& dotnet --version) | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0) {
-        throw "dotnet command was not found. Please install .NET $MinimumSdkVersion or higher SDK and make sure it is in your PATH."
-    }
-    $ReleaseVersion = if ($sdkVersion.Contains('-')) { "$SdkVersion".Substring(0, "$SdkVersion".IndexOf('-')) } else { $SdkVersion }
-    if ([version]$ReleaseVersion -lt ([version]$MinimumSdkVersion)) {
-        throw "Minimum .NET SDK $MinimumSdkVersion required. Current SDK version is $ReleaseVersion. Please install the required SDK before running the command."
-    }
-
     $pluginProject = (Join-Path -Path $RepoRoot "src/docs/LuceneDocsPlugins/LuceneDocsPlugins.csproj")
     $PluginsFolder = (Join-Path -Path $ApiDocsFolder "Templates/LuceneTemplate/plugins")
 
