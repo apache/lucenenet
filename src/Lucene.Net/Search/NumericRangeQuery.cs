@@ -59,7 +59,7 @@ namespace Lucene.Net.Search
     /// fewer, thanks to trie indexing, described below.</para>
     ///
     /// <para>You can optionally specify a <a
-    /// href="#precisionStepDesc"><see cref="PrecisionStep"/></a>
+    /// href="#precisionStepDesc"><c>precisionStep</c></a>
     /// when creating this query.  This is necessary if you've
     /// changed this configuration from its default (4) during
     /// indexing.  Lower values consume more disk space but speed
