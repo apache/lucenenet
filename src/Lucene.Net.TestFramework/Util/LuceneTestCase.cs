@@ -13,15 +13,16 @@ using Lucene.Net.Support.Threading;
 using Lucene.Net.Util.Automaton;
 using NUnit.Framework.Interfaces;
 using NUnit.Framework.Internal;
-using NUnit.Framework.Internal.Commands;
 using RandomizedTesting.Generators;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -73,7 +74,14 @@ namespace Lucene.Net.Util
     /// so using them on the <see cref="OneTimeSetUp"/> and
     /// <see cref="OneTimeTearDown"/> method overrides is not strictly required. Any
     /// code in these methods is executed within the test framework's control and
-    /// ensure proper setup has been made. <b>Try not to use static initializers
+    /// ensure proper setup has been made. The test framework's own mandatory
+    /// setup/teardown work runs in framework-owned static methods
+    /// (<see cref="__OneTimeSetUp()"/>, <see cref="__OneTimeTearDown()"/>,
+    /// <see cref="__SetUp()"/> and <see cref="__TearDown()"/>) that NUnit runs
+    /// before/after the overridable methods, so it runs even if an override fails
+    /// to call the base method; calling the base method is still required to
+    /// preserve the behavior of intermediate base classes.
+    /// <b>Try not to use static initializers
     /// (including complex readonly field initializers).</b> Static initializers are
     /// executed before any setup rules are fired and may cause you (or somebody
     /// else) headaches.
@@ -83,7 +91,9 @@ namespace Lucene.Net.Util
     /// For instance-level setup, use <see cref="Before"/> and <see cref="After"/> annotated
     /// methods. If you override either <see cref="SetUp()"/> or <see cref="TearDown()"/> in
     /// your subclass, make sure you call <c>base.SetUp()</c> and
-    /// <c>base.TearDown()</c>. This is detected and enforced.
+    /// <c>base.TearDown()</c>. The test framework's mandatory per-test cleanup is
+    /// guaranteed to run even if you don't, but the base calls are still required to
+    /// preserve the behavior of intermediate base classes.
     /// </para>
     ///
     /// <h3>Specifying test cases</h3>
@@ -185,57 +195,12 @@ namespace Lucene.Net.Util
         ///// <seealso cref="IgnoreAfterMaxFailures"/>
         internal const string SYSPROP_FAILFAST = "tests:failfast"; // LUCENENET specific - made internal, because not fully implemented
 
-        private class LuceneDelegatingTestCommand : DelegatingTestCommand
-        {
-            private readonly Func<bool> shouldSkip;
-            public LuceneDelegatingTestCommand(TestCommand command, Func<bool> shouldSkip, string skipReason) : base(command)
-            {
-                this.shouldSkip = shouldSkip ?? throw new ArgumentNullException(nameof(shouldSkip));
-                SkipReason = skipReason ?? throw new ArgumentNullException(nameof(skipReason));
-            }
-
-            public RunState RunState { get; set; } = RunState.Skipped;
-            public string SkipReason { get; }
-
-            public override TestResult Execute(TestExecutionContext context)
-            {
-                var test = context.CurrentTest;
-                // The test framework setting overrides the NUnit category setting, if false
-                bool skip = shouldSkip();
-                if (skip)
-                {
-                    test.RunState = RunState;
-                    test.Properties.Set(PropertyNames.SkipReason, SkipReason);
-                }
-
-                if (!skip)
-                {
-                    try
-                    {
-                        context.CurrentResult = innerCommand.Execute(context);
-                    }
-                    catch (Exception ex)
-                    {
-                        if (context.CurrentResult is null) context.CurrentResult = context.CurrentTest.MakeTestResult();
-                        context.CurrentResult.RecordException(ex);
-                    }
-                }
-                else if (context.CurrentResult is null)
-                {
-                    context.CurrentResult = context.CurrentTest.MakeTestResult();
-                }
-
-                return context.CurrentResult;
-            }
-        }
-
         /// <summary>
         /// Attribute for tests that should only be run during nightly builds.
         /// </summary>
         [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = false, Inherited = true)]
         [SuppressMessage("Design", "CA1034:Nested types should not be visible", Justification = "API looks better with this nested.")]
-        public sealed class NightlyAttribute : System.Attribute
-            , IApplyToTest, IApplyToContext, IWrapTestMethod
+        public sealed class NightlyAttribute : System.Attribute, IApplyToTest, IApplyTestSkipRule
         {
             private const string SKIP_REASON = "This is a nightly test.";
 
@@ -243,29 +208,19 @@ namespace Lucene.Net.Util
             {
                 // This method is called before initialization. The only thing
                 // we can do here is set the category.
-                test.Properties.Add(PropertyNames.Category, "Nightly");
+                test.AddCategoryIfMissing("Nightly");
             }
 
-            void IApplyToContext.ApplyToContext(TestExecutionContext context)
+            int IApplyTestSkipRule.Priority => 30;
+
+            bool IApplyTestSkipRule.ApplyTestSkipRule(NUnit.Framework.Internal.Test test)
             {
-                // Cover the case where this attribute is applied to the whole test fixture
-                var currentTest = context.CurrentTest;
-                if (!TestNightly && currentTest is NUnit.Framework.Internal.TestFixture fixture)
+                if (!TestNightly && !TestWeekly) // Weekly attribute takes priority over Nightly if both are applied and enabled
                 {
-                    foreach (var testInterface in fixture.Tests)
-                    {
-                        var test = (NUnit.Framework.Internal.Test)testInterface;
-                        test.RunState = RunState.Skipped;
-                        test.Properties.Set(PropertyNames.SkipReason, SKIP_REASON);
-                    }
+                    test.RunState = RunState.Skipped;
+                    test.Properties.Set(PropertyNames.SkipReason, SKIP_REASON);
                 }
-            }
-
-            TestCommand ICommandWrapper.Wrap(TestCommand command)
-            {
-                // This is to cover the case where the test is decorated with the attribute
-                // directly.
-                return new LuceneDelegatingTestCommand(command, () => !TestNightly, SKIP_REASON);
+                return true; // Always return true to skip Slow attribute if this attribute is applied
             }
         }
 
@@ -274,8 +229,7 @@ namespace Lucene.Net.Util
         /// </summary>
         [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = false, Inherited = true)]
         [SuppressMessage("Design", "CA1034:Nested types should not be visible", Justification = "API looks better with this nested.")]
-        public sealed class WeeklyAttribute : System.Attribute
-            , IApplyToTest, IApplyToContext, IWrapTestMethod
+        public sealed class WeeklyAttribute : System.Attribute, IApplyToTest, IApplyTestSkipRule
         {
             private const string SKIP_REASON = "This is a weekly test.";
 
@@ -283,29 +237,19 @@ namespace Lucene.Net.Util
             {
                 // This method is called before initialization. The only thing
                 // we can do here is set the category.
-                test.Properties.Add(PropertyNames.Category, "Weekly");
+                test.AddCategoryIfMissing("Weekly");
             }
 
-            void IApplyToContext.ApplyToContext(TestExecutionContext context)
+            int IApplyTestSkipRule.Priority => 20;
+
+            bool IApplyTestSkipRule.ApplyTestSkipRule(NUnit.Framework.Internal.Test test)
             {
-                // Cover the case where this attribute is applied to the whole test fixture
-                var currentTest = context.CurrentTest;
-                if (!TestWeekly && currentTest is NUnit.Framework.Internal.TestFixture fixture)
+                if (!TestWeekly)
                 {
-                    foreach (var testInterface in fixture.Tests)
-                    {
-                        var test = (NUnit.Framework.Internal.Test)testInterface;
-                        test.RunState = RunState.Skipped;
-                        test.Properties.Set(PropertyNames.SkipReason, SKIP_REASON);
-                    }
+                    test.RunState = RunState.Skipped;
+                    test.Properties.Set(PropertyNames.SkipReason, SKIP_REASON);
                 }
-            }
-
-            TestCommand ICommandWrapper.Wrap(TestCommand command)
-            {
-                // This is to cover the case where the test is decorated with the attribute
-                // directly.
-                return new LuceneDelegatingTestCommand(command, () => !TestWeekly, SKIP_REASON);
+                return true; // Always return true to skip Nightly/Slow when this attribute is applied
             }
         }
 
@@ -314,36 +258,26 @@ namespace Lucene.Net.Util
         /// </summary>
         [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = false, Inherited = true)]
         [SuppressMessage("Design", "CA1034:Nested types should not be visible", Justification = "API looks better with this nested.")]
-        public sealed class AwaitsFixAttribute : System.Attribute
-            , IApplyToTest, IApplyToContext, IWrapTestMethod
+        public sealed class AwaitsFixAttribute : System.Attribute, IApplyToTest, IApplyTestSkipRule
         {
             void IApplyToTest.ApplyToTest(NUnit.Framework.Internal.Test test)
             {
                 // This method is called before initialization. The only thing
                 // we can do here is set the category.
-                test.Properties.Add(PropertyNames.Category, "AwaitsFix");
+                test.AddCategoryIfMissing("AwaitsFix");
             }
 
-            void IApplyToContext.ApplyToContext(TestExecutionContext context)
+            int IApplyTestSkipRule.Priority => 10;
+
+            bool IApplyTestSkipRule.ApplyTestSkipRule(NUnit.Framework.Internal.Test test)
             {
-                // Cover the case where this attribute is applied to the whole test fixture
-                var currentTest = context.CurrentTest;
-                if (!TestAwaitsFix && currentTest is NUnit.Framework.Internal.TestFixture fixture)
+                if (!TestAwaitsFix)
                 {
-                    foreach (var testInterface in fixture.Tests)
-                    {
-                        var test = (NUnit.Framework.Internal.Test)testInterface;
-                        test.RunState = RunState.Skipped;
-                        test.Properties.Set(PropertyNames.SkipReason, BugUrl);
-                    }
+                    test.RunState = RunState.Skipped;
+                    test.Properties.Set(PropertyNames.SkipReason, BugUrl);
+                    return true;
                 }
-            }
-
-            TestCommand ICommandWrapper.Wrap(TestCommand command)
-            {
-                // This is to cover the case where the test is decorated with the attribute
-                // directly.
-                return new LuceneDelegatingTestCommand(command, () => !TestAwaitsFix, BugUrl) { RunState = RunState.Ignored };
+                return false;
             }
 
             /// <summary>
@@ -357,36 +291,26 @@ namespace Lucene.Net.Util
         /// </summary>
         [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = false)]
         [SuppressMessage("Design", "CA1034:Nested types should not be visible", Justification = "API looks better with this nested.")]
-        public sealed class SlowAttribute : System.Attribute
-            , IApplyToTest, IApplyToContext, IWrapTestMethod
+        public sealed class SlowAttribute : System.Attribute, IApplyToTest, IApplyTestSkipRule
         {
             void IApplyToTest.ApplyToTest(NUnit.Framework.Internal.Test test)
             {
                 // This method is called before initialization. The only thing
                 // we can do here is set the category.
-                test.Properties.Add(PropertyNames.Category, "Slow");
+                test.AddCategoryIfMissing("Slow");
             }
 
-            void IApplyToContext.ApplyToContext(TestExecutionContext context)
+            int IApplyTestSkipRule.Priority => 40;
+
+            bool IApplyTestSkipRule.ApplyTestSkipRule(NUnit.Framework.Internal.Test test)
             {
-                // Cover the case where this attribute is applied to the whole test fixture
-                var currentTest = context.CurrentTest;
-                if (!TestSlow && currentTest is NUnit.Framework.Internal.TestFixture fixture)
+                if (!TestSlow)
                 {
-                    foreach (var testInterface in fixture.Tests)
-                    {
-                        var test = (NUnit.Framework.Internal.Test)testInterface;
-                        test.RunState = RunState.Skipped;
-                        test.Properties.Set(PropertyNames.SkipReason, Message);
-                    }
+                    test.RunState = RunState.Skipped;
+                    test.Properties.Set(PropertyNames.SkipReason, Message);
+                    return true;
                 }
-            }
-
-            TestCommand ICommandWrapper.Wrap(TestCommand command)
-            {
-                // This is to cover the case where the test is decorated with the attribute
-                // directly.
-                return new LuceneDelegatingTestCommand(command, () => !TestSlow, Message);
+                return false;
             }
 
             public string Message { get; set; } = "This test is slow.";
@@ -890,9 +814,41 @@ namespace Lucene.Net.Util
 
         /// <summary>
         /// For subclasses to override. Overrides must call <c>base.SetUp()</c>.
+        /// <para/>
+        /// LUCENENET specific: This method body must remain empty. The test framework's mandatory
+        /// per-test setup runs in <see cref="__SetUp()"/> before all <c>[SetUp]</c> methods, so it
+        /// runs even if an override fails to call <c>base.SetUp()</c>. Framework work must not be
+        /// added here: when a subclass does not override this method, it runs at the same level as
+        /// <see cref="__SetUp()"/>, where NUnit does not define the relative order of the two.
+        /// See #1087.
         /// </summary>
         [Before]
         public virtual void SetUp()
+        {
+        }
+
+        /// <summary>
+        /// The test framework's per-test setup method. This method is called by NUnit and is not
+        /// intended for use by user code. It is declared <c>static</c> so subclasses cannot
+        /// override it, and because it is declared at the root of the <see cref="LuceneTestCase"/>
+        /// inheritance hierarchy, NUnit guarantees it runs before all <c>[SetUp]</c> methods of
+        /// subclasses (setup methods run in base-first order). This ensures the test framework's
+        /// mandatory per-test setup runs even if an override of <see cref="SetUp()"/> fails to
+        /// call <c>base.SetUp()</c>. See #1087.
+        /// </summary>
+        // LUCENENET specific
+        [Before]
+        [CLSCompliant(false)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        protected static void __SetUp() => FrameworkSetUp();
+
+        /// <summary>
+        /// The test framework's mandatory per-test setup work. Called from <see cref="__SetUp()"/>
+        /// before any <c>[SetUp]</c> methods run, so subclasses cannot disable it by failing to
+        /// call <c>base.SetUp()</c>. See #1087.
+        /// </summary>
+        // LUCENENET specific
+        internal static void FrameworkSetUp()
         {
             // LUCENENET TODO: Not sure how to convert these
             //ParentChainCallRule.SetupCalled = true;
@@ -905,14 +861,48 @@ namespace Lucene.Net.Util
 
         /// <summary>
         /// For subclasses to override. Overrides must call <c>base.TearDown()</c>.
+        /// <para/>
+        /// LUCENENET specific: This method body must remain empty. The test framework's mandatory
+        /// per-test cleanup (failure reproduction reporting and disposing resources registered
+        /// with <see cref="DisposeAfterTest"/>) runs in <see cref="__TearDown()"/> after all
+        /// <c>[TearDown]</c> methods, so it runs even if an override fails to call
+        /// <c>base.TearDown()</c>. Framework work must not be added here: when a subclass does not
+        /// override this method, it runs at the same level as <see cref="__TearDown()"/>, where
+        /// NUnit does not define the relative order of the two. See #1087.
         /// </summary>
         [After]
         public virtual void TearDown()
         {
+        }
+
+        /// <summary>
+        /// The test framework's per-test teardown method. This method is called by NUnit and is
+        /// not intended for use by user code. It is declared <c>static</c> so subclasses cannot
+        /// override it, and because it is declared at the root of the <see cref="LuceneTestCase"/>
+        /// inheritance hierarchy, NUnit guarantees it runs after all <c>[TearDown]</c> methods of
+        /// subclasses (teardown methods run in most-derived-first order). This ensures the test
+        /// framework's mandatory per-test cleanup runs even if an override of
+        /// <see cref="TearDown()"/> fails to call <c>base.TearDown()</c>. See #1087.
+        /// </summary>
+        // LUCENENET specific
+        [After]
+        [CLSCompliant(false)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        protected static void __TearDown() => FrameworkTearDown(TestExecutionContext.CurrentContext);
+
+        /// <summary>
+        /// The test framework's mandatory per-test teardown work, formerly in
+        /// <see cref="TearDown()"/>. Called from <see cref="__TearDown()"/> after all
+        /// <c>[TearDown]</c> methods complete, so subclasses cannot disable it by failing to call
+        /// <c>base.TearDown()</c>. See #1087.
+        /// </summary>
+        // LUCENENET specific
+        internal static void FrameworkTearDown(TestExecutionContext context)
+        {
             /* LUCENENET TODO: Not sure how to convert these
                 ParentChainCallRule.TeardownCalled = true;
                 */
-            TestResult result = TestExecutionContext.CurrentContext.CurrentResult;
+            TestResult result = context.CurrentResult;
 
             if (result.ResultState == ResultState.Failure || result.ResultState == ResultState.Error)
             {
@@ -996,15 +986,47 @@ namespace Lucene.Net.Util
         }
 
         /// <summary>
-        /// Sets up dependency injection of codec factories for running the test class,
-        /// and also picks random defaults for culture, time zone, similarity, and default codec.
+        /// For subclasses to override to add class (suite-level) setup behavior. Overrides
+        /// must call <c>base.OneTimeSetUp()</c> BEFORE setting up their test fixture.
         /// <para/>
-        /// If you override this method, be sure to call <c>base.OneTimeSetUp()</c> BEFORE setting
-        /// up your test fixture.
+        /// LUCENENET specific: This method body must remain empty. The test framework's mandatory
+        /// suite setup (dependency injection of codec factories and picking random defaults for
+        /// culture, time zone, similarity, and default codec) runs in
+        /// <see cref="__OneTimeSetUp()"/> before any <c>[OneTimeSetUp]</c> methods, so it runs
+        /// even if an override fails to call <c>base.OneTimeSetUp()</c>. Framework work must not
+        /// be added here: when a subclass does not override this method, it runs at the same level
+        /// as <see cref="__OneTimeSetUp()"/>, where NUnit does not define the relative order of
+        /// the two. See #1087.
         /// </summary>
         // LUCENENET specific method for setting up dependency injection of test classes.
         [OneTimeSetUp]
         public virtual void OneTimeSetUp()
+        {
+        }
+
+        /// <summary>
+        /// The test framework's suite setup method. This method is called by NUnit and is not
+        /// intended for use by user code. It is declared <c>static</c> so subclasses cannot
+        /// override it, and because it is declared at the root of the <see cref="LuceneTestCase"/>
+        /// inheritance hierarchy, NUnit guarantees it runs before all <c>[OneTimeSetUp]</c>
+        /// methods of subclasses (setup methods run in base-first order). This ensures the test
+        /// framework's mandatory suite setup runs even if an override of
+        /// <see cref="OneTimeSetUp()"/> fails to call <c>base.OneTimeSetUp()</c>. See #1087.
+        /// </summary>
+        // LUCENENET specific
+        [OneTimeSetUp]
+        [CLSCompliant(false)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        protected static void __OneTimeSetUp() => FrameworkOneTimeSetUp(TestExecutionContext.CurrentContext);
+
+        /// <summary>
+        /// The test framework's mandatory suite setup work, formerly in <see cref="OneTimeSetUp()"/>.
+        /// Called from <see cref="__OneTimeSetUp()"/> before any <c>[OneTimeSetUp]</c> methods
+        /// run, so subclasses cannot disable it by failing to call <c>base.OneTimeSetUp()</c>.
+        /// See #1087.
+        /// </summary>
+        // LUCENENET specific
+        internal static void FrameworkOneTimeSetUp(TestExecutionContext context)
         {
             try
             {
@@ -1016,7 +1038,7 @@ namespace Lucene.Net.Util
                 if (FailOnTestFixtureOneTimeSetUpError)
                 {
                     // LUCENENET: Patch NUnit so it will report all of the tests in the class as a failure if we got an exception.
-                    TestExecutionContext.CurrentContext.CurrentTest.MakeAllInvalid(ex, $"An exception occurred during OneTimeSetUp:\n{ex}");
+                    context.CurrentTest.MakeAllInvalid(ex, $"An exception occurred during OneTimeSetUp:\n{ex}");
                 }
                 else
                 {
@@ -1026,15 +1048,49 @@ namespace Lucene.Net.Util
         }
 
         /// <summary>
-        /// Tears down random defaults and cleans up temporary files.
+        /// For subclasses to override to add class (suite-level) teardown behavior. Overrides
+        /// must call <c>base.OneTimeTearDown()</c> AFTER tearing down their test fixture.
         /// <para/>
-        /// If you override this method, be sure to call <c>base.OneTimeTearDown()</c> AFTER
-        /// tearing down your test fixture.
+        /// LUCENENET specific: This method body must remain empty. The test framework's mandatory
+        /// suite teardown (tearing down random defaults, cleaning up temporary files, and
+        /// disposing resources registered with <see cref="DisposeAfterSuite"/>) runs in
+        /// <see cref="__OneTimeTearDown()"/> after all <c>[OneTimeTearDown]</c> methods, so it
+        /// runs even if an override fails to call <c>base.OneTimeTearDown()</c>. Framework work
+        /// must not be added here: when a subclass does not override this method, it runs at the
+        /// same level as <see cref="__OneTimeTearDown()"/>, where NUnit does not define the
+        /// relative order of the two. See #1087.
         /// </summary>
         // LUCENENET specific method for setting up dependency injection of test classes.
         [OneTimeTearDown]
         public virtual void OneTimeTearDown()
         {
+        }
+
+        /// <summary>
+        /// The test framework's suite teardown method. This method is called by NUnit and is not
+        /// intended for use by user code. It is declared <c>static</c> so subclasses cannot
+        /// override it, and because it is declared at the root of the <see cref="LuceneTestCase"/>
+        /// inheritance hierarchy, NUnit guarantees it runs after all <c>[OneTimeTearDown]</c>
+        /// methods of subclasses (teardown methods run in most-derived-first order). This ensures
+        /// the test framework's mandatory suite teardown runs even if an override of
+        /// <see cref="OneTimeTearDown()"/> fails to call <c>base.OneTimeTearDown()</c>. See #1087.
+        /// </summary>
+        // LUCENENET specific
+        [OneTimeTearDown]
+        [CLSCompliant(false)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        protected static void __OneTimeTearDown() => FrameworkOneTimeTearDown(TestExecutionContext.CurrentContext);
+
+        /// <summary>
+        /// The test framework's mandatory suite teardown work, formerly in
+        /// <see cref="OneTimeTearDown()"/>. Called from <see cref="__OneTimeTearDown()"/> after
+        /// all <c>[OneTimeTearDown]</c> methods complete, so subclasses cannot disable it by
+        /// failing to call <c>base.OneTimeTearDown()</c>. See #1087.
+        /// </summary>
+        // LUCENENET specific
+        internal static void FrameworkOneTimeTearDown(TestExecutionContext context)
+        {
+            string fixtureName = context.CurrentTest.TypeInfo?.FullName ?? context.CurrentTest.FullName;
             try
             {
                 ClassEnvRule.After();
@@ -1042,7 +1098,7 @@ namespace Lucene.Net.Util
             catch (Exception ex) when (ex.IsThrowable())
             {
                 // LUCENENET: Patch NUnit so it will report a failure in stderr if there was an exception during teardown.
-                NUnit.Framework.TestContext.Error.WriteLine($"[ERROR] OneTimeTearDown: An exception occurred during ClassEnvRule.After() in {GetType().FullName}:\n{ex}");
+                NUnit.Framework.TestContext.Error.WriteLine($"[ERROR] OneTimeTearDown: An exception occurred during ClassEnvRule.After() in {fixtureName}:\n{ex}");
             }
             try
             {
@@ -1051,7 +1107,7 @@ namespace Lucene.Net.Util
             catch (Exception ex) when (ex.IsThrowable())
             {
                 // LUCENENET: Patch NUnit so it will report a failure in stderr if there was an exception during teardown.
-                NUnit.Framework.TestContext.Error.WriteLine($"[ERROR] OneTimeTearDown: An exception occurred during CleanupTemporaryFiles() in {GetType().FullName}:\n{ex}");
+                NUnit.Framework.TestContext.Error.WriteLine($"[ERROR] OneTimeTearDown: An exception occurred during CleanupTemporaryFiles() in {fixtureName}:\n{ex}");
             }
 
             // LUCENENET: DisposeAfterSuite runs last
@@ -1062,7 +1118,7 @@ namespace Lucene.Net.Util
             catch (Exception ex) when (ex.IsThrowable())
             {
                 // LUCENENET: Patch NUnit so it will report a failure in stderr if there was an exception during teardown.
-                NUnit.Framework.TestContext.Error.WriteLine($"[ERROR] OneTimeTearDown: An exception occurred during RandomizedContext.DisposeResources() in {GetType().FullName}:");
+                NUnit.Framework.TestContext.Error.WriteLine($"[ERROR] OneTimeTearDown: An exception occurred during RandomizedContext.DisposeResources() in {fixtureName}:");
                 RandomizedContext.PrintStackTrace(ex, NUnit.Framework.TestContext.Error);
                 throw; // LUCENENET: Throw to preserve stack details of original throw.
             }
@@ -1134,7 +1190,16 @@ namespace Lucene.Net.Util
         /// Gets the current type being tested.
         /// </summary>
         public static Type TestType
-            => TestExecutionContext.CurrentContext.CurrentTest.Fixture?.GetType(); // LUCENENET specific - renamed from testClass()
+        {
+            // LUCENENET specific - renamed from testClass()
+            get
+            {
+                // LUCENENET: Prefer TypeInfo, which is available whether or not the fixture
+                // instance has been constructed yet. Fall back to the fixture instance's type.
+                var currentTest = TestExecutionContext.CurrentContext.CurrentTest;
+                return currentTest.TypeInfo?.Type ?? currentTest.Fixture?.GetType();
+            }
+        }
 
         /// <summary>
         /// Return the name of the currently executing test case.

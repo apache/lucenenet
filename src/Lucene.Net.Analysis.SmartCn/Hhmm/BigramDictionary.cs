@@ -323,7 +323,7 @@ namespace Lucene.Net.Analysis.Cn.Smart.Hhmm
 
                         ReadOnlySpan<char> carray = tmpword.AsSpan();
                         long hashId = Hash1(carray);
-                        int index = GetAvaliableIndex(hashId, carray);
+                        int index = GetAvailableIndex(hashId, carray);
 
                         if (index != -1)
                         {
@@ -341,7 +341,7 @@ namespace Lucene.Net.Analysis.Cn.Smart.Hhmm
             }
             // log.info("load dictionary done! " + dctFilePath + " total:" + total);
         }
-        private int GetAvaliableIndex(long hashId, ReadOnlySpan<char> carray)
+        private int GetAvailableIndex(long hashId, ReadOnlySpan<char> carray)
         {
             int hash1 = (int)(hashId % PRIME_BIGRAM_LENGTH);
             int hash2 = Hash2(carray) % PRIME_BIGRAM_LENGTH;

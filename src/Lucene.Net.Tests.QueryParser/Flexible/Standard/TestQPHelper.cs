@@ -546,7 +546,7 @@ namespace Lucene.Net.QueryParsers.Flexible.Standard
         [Test]
         public void TestNumber()
         {
-            // The numbers go away because SimpleAnalzyer ignores them
+            // The numbers go away because SimpleAnalyzer ignores them
             AssertQueryEquals("3", null, "");
             AssertQueryEquals("term 1.0 1 2", null, "term");
             AssertQueryEquals("term term1 term2", null, "term term term");
@@ -1325,7 +1325,7 @@ namespace Lucene.Net.QueryParsers.Flexible.Standard
 
             qp.EnablePositionIncrements = (true);
 
-            String qtxt = "\"the words in poisitions pos02578 are stopped in this phrasequery\"";
+            String qtxt = "\"the words in positions pos02578 are stopped in this phrasequery\"";
             // 0 2 5 7 8
             int[] expectedPositions = { 1, 3, 4, 6, 9 };
             PhraseQuery pq = (PhraseQuery)qp.Parse(qtxt, "a");
@@ -1462,8 +1462,8 @@ namespace Lucene.Net.QueryParsers.Flexible.Standard
             parser.Analyzer = (new MockAnalyzer(Random));
 
             BooleanQuery exp = new BooleanQuery();
-            exp.Add(new BooleanClause(new RegexpQuery(new Term("b", "ab.+")), Occur.SHOULD));//TODO spezification? was "MUST"
-            exp.Add(new BooleanClause(new RegexpQuery(new Term("t", "ab.+")), Occur.SHOULD));//TODO spezification? was "MUST"
+            exp.Add(new BooleanClause(new RegexpQuery(new Term("b", "ab.+")), Occur.SHOULD));//TODO specification? was "MUST"
+            exp.Add(new BooleanClause(new RegexpQuery(new Term("t", "ab.+")), Occur.SHOULD));//TODO specification? was "MUST"
 
             assertEquals(exp, parser.Parse("/ab.+/", null));
 

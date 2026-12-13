@@ -38,7 +38,7 @@ using System.Globalization;
 namespace Lucene.Net.QueryParsers.Util
 {
     /// <summary>
-    /// In .NET the abstact members were moved to AbstractQueryParserTestBase
+    /// In .NET the abstract members were moved to AbstractQueryParserTestBase
     /// because the Visual Studio test runner does not find or run tests in
     /// abstract classes.
     /// </summary>
@@ -459,7 +459,7 @@ namespace Lucene.Net.QueryParsers.Util
         [Test]
         public virtual void TestNumber()
         {
-            // The numbers go away because SimpleAnalzyer ignores them
+            // The numbers go away because SimpleAnalyzer ignores them
             AssertQueryEquals("3", null, "");
             AssertQueryEquals("term 1.0 1 2", null, "term");
             AssertQueryEquals("term term1 term2", null, "term term term");
@@ -1141,7 +1141,7 @@ namespace Lucene.Net.QueryParsers.Util
         {
             ICommonQueryParserConfiguration qp = GetParserConfig(new MockAnalyzer(Random, MockTokenizer.SIMPLE, true, MockTokenFilter.ENGLISH_STOPSET));
             qp.EnablePositionIncrements = (true);
-            String qtxt = "\"the words in poisitions pos02578 are stopped in this phrasequery\"";
+            String qtxt = "\"the words in positions pos02578 are stopped in this phrasequery\"";
             //               0         2                      5           7  8
             int[] expectedPositions = { 1, 3, 4, 6, 9 };
             PhraseQuery pq = (PhraseQuery)GetQuery(qtxt, qp);
