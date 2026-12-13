@@ -1,4 +1,4 @@
-// LUCENENET specific: Albanian is not supported by Apache Lucene 4.8; this analyzer is a .NET-only addition.
+// Lucene version compatibility level 11.0.0
 using Lucene.Net.Analysis.TokenAttributes;
 
 namespace Lucene.Net.Analysis.Sq
@@ -22,8 +22,9 @@ namespace Lucene.Net.Analysis.Sq
 
     /// <summary>
     /// A <see cref="TokenFilter"/> that applies <see cref="AlbanianNormalizer"/> to normalize
-    /// Albanian text: <c>ë</c>/<c>ç</c> are folded to <c>e</c>/<c>c</c> and in-word
-    /// apostrophes are removed.
+    /// Albanian text: <c>ë</c> is folded to <c>e</c>, <c>ç</c> and <c>c</c> to <c>q</c> (except
+    /// in the words that really have a <c>c</c>, listed in <see cref="AlbanianNormalizer.KEEP_C_FILE"/>),
+    /// the Gheg circumflex and acute vowels to plain vowels, and in-word apostrophes are removed.
     /// <para>
     /// To prevent terms from being normalized use an instance of
     /// <see cref="Miscellaneous.SetKeywordMarkerFilter"/> or a custom <see cref="TokenFilter"/> that sets

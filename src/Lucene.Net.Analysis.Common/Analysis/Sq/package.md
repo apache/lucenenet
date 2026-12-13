@@ -20,4 +20,4 @@ summary: *content
  limitations under the License.
 -->
 
-Analyzer for Albanian. (LUCENENET specific: there is no Albanian analyzer in Apache Lucene 4.8.)
+Analyzer for Albanian.

@@ -1,8 +1,9 @@
-// LUCENENET specific: Albanian is not supported by Apache Lucene 4.8; this analyzer is a .NET-only addition.
+// Lucene version compatibility level 11.0.0
 using J2N;
 using Lucene.Net.Analysis.Util;
 using Lucene.Net.Util;
 using System;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -70,34 +71,48 @@ namespace Lucene.Net.Analysis.Sq
         /// <summary>The words that keep their c: <c>cwords.txt</c>, next to this class (see the file's header).</summary>
         public const string KEEP_C_FILE = "cwords.txt";
 
-        private static readonly CharArraySet KEEP_C_WORDS;
-        private static readonly CharArraySet KEEP_C_PREFIXES;
-
-        static AlbanianNormalizer()
+        /// <summary>
+        /// The whole words and the stem prefixes of <see cref="KEEP_C_FILE"/>, loaded in a lazy
+        /// fashion the first time a word with a <c>c</c> is normalized.
+        /// </summary>
+        private sealed class KeepCHolder
         {
-            var words = new CharArraySet(LuceneVersion.LUCENE_48, 16, ignoreCase: false);
-            var prefixes = new CharArraySet(LuceneVersion.LUCENE_48, 256, ignoreCase: false);
-            try
+            internal static readonly KeepCHolder INSTANCE = Load(); // LUCENENET: Avoid static constructors (see https://github.com/apache/lucenenet/pull/224#issuecomment-469284006)
+
+            internal readonly CharArraySet words;
+            internal readonly CharArraySet prefixes;
+
+            private KeepCHolder(CharArraySet words, CharArraySet prefixes)
             {
-                using (Stream stream = typeof(AlbanianNormalizer).FindAndGetManifestResourceStream(KEEP_C_FILE))
-                using (TextReader reader = IOUtils.GetDecodingReader(stream, Encoding.UTF8))
+                this.words = words;
+                this.prefixes = prefixes;
+            }
+
+            private static KeepCHolder Load()
+            {
+                var words = new CharArraySet(LuceneVersion.LUCENE_48, 16, ignoreCase: false);
+                var prefixes = new CharArraySet(LuceneVersion.LUCENE_48, 256, ignoreCase: false);
+                try
                 {
-                    string line;
-                    while ((line = reader.ReadLine()) != null)
+                    using (Stream stream = typeof(AlbanianNormalizer).FindAndGetManifestResourceStream(KEEP_C_FILE))
+                    using (TextReader reader = IOUtils.GetDecodingReader(stream, Encoding.UTF8))
                     {
-                        line = line.Trim();
-                        if (line.Length == 0 || line[0] == '#') continue;
-                        if (line[line.Length - 1] == '*') prefixes.Add(line.Substring(0, line.Length - 1));
-                        else words.Add(line);
+                        string line;
+                        while ((line = reader.ReadLine()) != null)
+                        {
+                            line = line.Trim();
+                            if (line.Length == 0 || line[0] == '#') continue;
+                            if (line[line.Length - 1] == '*') prefixes.Add(line.Substring(0, line.Length - 1));
+                            else words.Add(line);
+                        }
                     }
                 }
+                catch (Exception ex) when (ex.IsIOException())
+                {
+                    throw RuntimeException.Create("Unable to load " + KEEP_C_FILE, ex);
+                }
+                return new KeepCHolder(words.AsReadOnly(), prefixes.AsReadOnly());
             }
-            catch (Exception ex) when (ex.IsIOException())
-            {
-                throw RuntimeException.Create("Unable to load " + KEEP_C_FILE, ex);
-            }
-            KEEP_C_WORDS = words.AsReadOnly();
-            KEEP_C_PREFIXES = prefixes.AsReadOnly();
         }
 
         /// <summary>
@@ -115,13 +130,14 @@ namespace Lucene.Net.Analysis.Sq
             char[] key = new char[len];
             for (int i = 0; i < len; i++)
             {
-                char ch = char.ToLowerInvariant(s[i]);
+                char ch = (char)Character.ToLower(s[i], CultureInfo.InvariantCulture); // LUCENENET specific - lower-case as CharacterUtils does, in the invariant culture
                 key[i] = ch == 'ë' ? 'e' : ch;
             }
-            if (KEEP_C_WORDS.Contains(key.AsSpan(0, len))) return true;
+            KeepCHolder keepC = KeepCHolder.INSTANCE;
+            if (keepC.words.Contains(key.AsSpan(0, len))) return true;
             for (int k = first + 1; k <= len; k++)
             {
-                if (KEEP_C_PREFIXES.Contains(key.AsSpan(0, k))) return true;
+                if (keepC.prefixes.Contains(key.AsSpan(0, k))) return true;
             }
             return false;
         }

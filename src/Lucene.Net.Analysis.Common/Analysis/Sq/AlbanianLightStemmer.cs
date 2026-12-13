@@ -1,4 +1,4 @@
-// LUCENENET specific: Albanian is not supported by Apache Lucene 4.8; this analyzer is a .NET-only addition.
+// Lucene version compatibility level 11.0.0
 using Lucene.Net.Analysis.Util;
 
 namespace Lucene.Net.Analysis.Sq
@@ -53,7 +53,7 @@ namespace Lucene.Net.Analysis.Sq
     /// </para>
     /// <para>
     /// Input is expected to be lower-cased and normalized by <see cref="AlbanianNormalizer"/>
-    /// (<c>ë</c>→<c>e</c>, <c>ç</c>→<c>c</c>), so every suffix is listed in its folded form.
+    /// (<c>ë</c>→<c>e</c>, <c>ç</c> and <c>c</c>→<c>q</c>), so every suffix is listed in its folded form.
     /// Suffixes are only removed while at least three characters of stem remain. Removal is
     /// repeated until no suffix matches, which is what makes the inflected forms of a paradigm
     /// conflate even when more than one ending is stacked (<c>shtëpi / shtëpia / shtëpinë /
@@ -62,7 +62,7 @@ namespace Lucene.Net.Analysis.Sq
     /// <c>socializëm / socializmi</c>) and the palatalized plural (<c>mik / miq</c>,
     /// <c>zog / zogj</c>, <c>popull / popuj</c>). Irregular plurals with vowel changes
     /// (<c>njeri / njerëz</c>, <c>natë / net</c>), suppletive verbs (<c>shoh / pashë</c>,
-    /// <c>them / tha</c>) and the admirative of consonant-stem verbs (<c>hapka</c>) are not # codespell:ignore tha
+    /// <c>jap / dhashë</c>) and the admirative of consonant-stem verbs (<c>hapka</c>) are not
     /// handled; this is a light stemmer. Like every suffix stripper it also conflates some
     /// unrelated words whose forms differ only in a suffix or in <c>ë</c>: <c>qendër / qëndroj</c>,
     /// <c>botë / botoj</c>, <c>mes / mësoj</c>, <c>drekë / dreq</c>, <c>hekur / heq</c>,
@@ -211,7 +211,7 @@ namespace Lucene.Net.Analysis.Sq
         /// (<c>arratiste</c>) it is the stem plus <c>-te</c>, which the inflection step cannot separate
         /// because <c>-ste</c> is also the feminine of those nouns. The agent suffix is <c>-ëtor</c> (<c>punëtor</c>, <c>luftëtor</c>); a <c>-tor</c>
         /// after any other letter is a loanword's own ending (<c>sektor</c>, <c>motor</c>,
-        /// <c>doktor</c>, <c>histori</c> → <c>histor</c>) and stays. # codespell:ignore histori
+        /// <c>doktor</c>) and stays.
         /// </summary>
         private static bool IsDerivation(char[] s, int len, string suffix)
         {
@@ -238,7 +238,7 @@ namespace Lucene.Net.Analysis.Sq
         ///     <c>shtatë</c> (seven) and <c>shtoj</c> (add) share a key, as do <c>zgjat</c> (stretch)
         ///     and <c>zgjoj</c> (wake).</description></item>
         ///     <item><description><c>-ive</c> after <c>t</c>, or after <c>s</c> that does not
-        ///     follow <c>e</c>, is the feminine of an <c>-iv</c> adjective (<c>aktive</c>, # codespell:ignore aktive
+        ///     follow <c>e</c>, is the feminine of an <c>-iv</c> adjective (<c>kreative</c>,
         ///     <c>masive</c>), not the plural dative of an <c>-i</c> noun (<c>shtëpive</c>,
         ///     <c>bashkësive</c>).</description></item>
         ///     <item><description>The class 2 imperfect plural <c>-nim -nit -nin</c>, the 2nd

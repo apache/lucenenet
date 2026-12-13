@@ -1,4 +1,4 @@
-// LUCENENET specific: Albanian is not supported by Apache Lucene 4.8; this analyzer is a .NET-only addition.
+// Lucene version compatibility level 11.0.0
 using Lucene.Net.Analysis.Core;
 using Lucene.Net.Analysis.Miscellaneous;
 using Lucene.Net.Analysis.Standard;
@@ -29,8 +29,9 @@ namespace Lucene.Net.Analysis.Sq
     /// <summary>
     /// <see cref="Analyzer"/> for Albanian.
     /// <para>
-    /// Tokenizes with <see cref="StandardTokenizer"/>, lower-cases, folds <c>ë</c>/<c>ç</c>
-    /// and in-word apostrophes with <see cref="AlbanianNormalizationFilter"/>, removes stop
+    /// Tokenizes with <see cref="StandardTokenizer"/>, lower-cases, normalizes with
+    /// <see cref="AlbanianNormalizationFilter"/> (<c>ë</c> to <c>e</c>, <c>ç</c> and <c>c</c> to
+    /// <c>q</c>, in-word apostrophes removed; see <see cref="AlbanianNormalizer"/>), removes stop
     /// words and applies <see cref="AlbanianLightStemFilter"/>. Normalization runs before
     /// stop word removal, so the stop word list matches both <c>është</c> and <c>eshte</c>.
     /// </para>
@@ -50,6 +51,12 @@ namespace Lucene.Net.Analysis.Sq
 
         /// <summary>
         /// Returns an unmodifiable instance of the default stop-words set.
+        /// <para>
+        /// The stop filter runs after <see cref="LowerCaseFilter"/> and
+        /// <see cref="AlbanianNormalizationFilter"/>, so the entries are lower-case and in the form
+        /// <see cref="AlbanianNormalizer"/> gives them (<c>eshte</c>, <c>qdo</c>), not as
+        /// <see cref="DEFAULT_STOPWORD_FILE"/> spells them (<c>është</c>, <c>çdo</c>).
+        /// </para>
         /// </summary>
         /// <returns> an unmodifiable instance of the default stop-words set. </returns>
         public static CharArraySet DefaultStopSet => DefaultSetHolder.DEFAULT_STOP_SET;
@@ -105,9 +112,16 @@ namespace Lucene.Net.Analysis.Sq
 
         /// <summary>
         /// Builds an analyzer with the given stop words.
+        /// <para>
+        /// The stop filter runs after <see cref="LowerCaseFilter"/> and
+        /// <see cref="AlbanianNormalizationFilter"/>, so every entry must already be lower-case and
+        /// in the form <see cref="AlbanianNormalizer"/> gives it: <c>eshte</c> and <c>qdo</c>, not
+        /// <c>është</c> or <c>çdo</c>. An entry written otherwise never matches. To get that form,
+        /// lower-case a word and pass it through <see cref="AlbanianNormalizer.Normalize(char[], int)"/>.
+        /// </para>
         /// </summary>
         /// <param name="matchVersion"> lucene compatibility version </param>
-        /// <param name="stopwords"> a stopword set </param>
+        /// <param name="stopwords"> a stopword set, lower-case and normalized </param>
         public AlbanianAnalyzer(LuceneVersion matchVersion, CharArraySet stopwords)
             : this(matchVersion, stopwords, CharArraySet.Empty)
         {
@@ -117,10 +131,17 @@ namespace Lucene.Net.Analysis.Sq
         /// Builds an analyzer with the given stop words. If a non-empty stem exclusion set is
         /// provided this analyzer will add a <see cref="SetKeywordMarkerFilter"/> before
         /// stemming.
+        /// <para>
+        /// Both sets are matched after <see cref="LowerCaseFilter"/> and
+        /// <see cref="AlbanianNormalizationFilter"/>, so every entry must already be lower-case and
+        /// in the form <see cref="AlbanianNormalizer"/> gives it: <c>eshte</c> and <c>qdo</c>, not
+        /// <c>është</c> or <c>çdo</c>. An entry written otherwise never matches. To get that form,
+        /// lower-case a word and pass it through <see cref="AlbanianNormalizer.Normalize(char[], int)"/>.
+        /// </para>
         /// </summary>
         /// <param name="matchVersion"> lucene compatibility version </param>
-        /// <param name="stopwords"> a stopword set </param>
-        /// <param name="stemExclusionSet"> a set of terms not to be stemmed </param>
+        /// <param name="stopwords"> a stopword set, lower-case and normalized </param>
+        /// <param name="stemExclusionSet"> a set of terms not to be stemmed, lower-case and normalized </param>
         public AlbanianAnalyzer(LuceneVersion matchVersion, CharArraySet stopwords, CharArraySet stemExclusionSet)
             : base(matchVersion, stopwords)
         {
