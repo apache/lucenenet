@@ -141,7 +141,10 @@ namespace Lucene.Net.Analysis.Pattern
                     lastMatchEnd = m.Index + m.Length;
 
                     // Do the actual replacement.
-                    cumulativeOutput.Append(pattern.Replace(m.Value, replacement, 1));
+                    // LUCENENET: Use Match.Result() to expand the replacement against the match found in the
+                    // whole input (like Java's Matcher.appendReplacement()). Re-running the pattern on m.Value
+                    // alone loses the surrounding text, so lookbehind and lookahead expressions never match.
+                    cumulativeOutput.Append(m.Result(replacement));
 
                     // Calculate how many characters have been appended before the replacement.
                     // Skipped characters have been added as part of appendReplacement.

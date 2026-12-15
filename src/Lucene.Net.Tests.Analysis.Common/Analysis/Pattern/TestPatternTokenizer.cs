@@ -91,6 +91,26 @@ namespace Lucene.Net.Analysis.Pattern
             AssertTokenStreamContents(stream, new string[] { "Günther", "Günther" }, new int[] { 0, 13 }, new int[] { 12, 25 }, INPUT.Length);
         }
 
+        // LUCENENET specific - lookaround expressions must see the text around the match
+        [Test]
+        public virtual void TestLookaround()
+        {
+            string[][] tests = new string[][]
+            {
+            new string[] {"-1", "(?<=a)-", "a-b-c", "a b-c"},
+            new string[] {"-1", "-(?=b)", "a-b-c", "a b-c"},
+            new string[] {"0", "(?<=a)b", "ab cb", "b"},
+            new string[] {"0", "a(?=b)", "ab ac", "a"}
+            };
+
+            foreach (string[] test in tests)
+            {
+                TokenStream stream = new PatternTokenizer(new StringReader(test[2]), new Regex(test[1], RegexOptions.Compiled), int.Parse(test[0], CultureInfo.InvariantCulture));
+                string @out = tsToString(stream);
+                assertEquals("pattern: " + test[1] + " with input: " + test[2], test[3], @out);
+            }
+        }
+
         /// <summary>
         /// TODO: rewrite tests not to use string comparison.
         /// </summary>

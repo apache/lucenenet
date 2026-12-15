@@ -61,6 +61,18 @@ namespace Lucene.Net.Analysis.Pattern
             checkOutput("YYabcabc", "abc", "", "YY", "YY");
         }
 
+        [Test]
+        public virtual void TestLookbehindReplacement()
+        {
+            checkOutput("ab", "(?<=a)b", "X", "aX", "ab");
+        }
+
+        [Test]
+        public virtual void TestLookaheadReplacement()
+        {
+            checkOutput("ab", "a(?=b)", "X", "Xb", "ab");
+        }
+
         private void checkOutput(string input, string pattern, string replacement, string expectedOutput, string expectedIndexMatchedOutput)
         {
             CharFilter cs = new PatternReplaceCharFilter(new Regex(pattern, RegexOptions.Compiled), replacement, new StringReader(input));
