@@ -1056,6 +1056,195 @@ namespace Lucene.Net.Support
 
         #endregion Copy (ReadOnlySpan-Span overloads)
 
+
+        #region Copy (Array-Array guard clauses)
+
+        [Test, LuceneNetSpecific]
+        public void Copy_NullSourceArray()
+        {
+            int[] dest = new int[5];
+
+            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+                () => Arrays.Copy<int>(null, dest, 5));
+
+            Assert.AreEqual("sourceArray", exception.ParamName);
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_NullDestinationArray()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+
+            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+                () => Arrays.Copy(source, null, 5));
+
+            Assert.AreEqual("destinationArray", exception.ParamName);
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_NegativeLength()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+            int[] dest = new int[5];
+
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
+                () => Arrays.Copy(source, dest, -1));
+
+            Assert.AreEqual("length", exception.ParamName);
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_LengthExceedsSourceArray()
+        {
+            int[] source = { 1, 2, 3 };
+            int[] dest = new int[5];
+
+            Assert.Throws<ArgumentException>(
+                () => Arrays.Copy(source, dest, 4));
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_LengthExceedsDestinationArray()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+            int[] dest = new int[3];
+
+            Assert.Throws<ArgumentException>(
+                () => Arrays.Copy(source, dest, 4));
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_ZeroLength()
+        {
+            int[] source = { 1, 2, 3 };
+            int[] dest = new int[3];
+
+            Assert.DoesNotThrow(() => Arrays.Copy(source, dest, 0));
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_ZeroLength_EmptyArrays()
+        {
+            int[] source = Array.Empty<int>();
+            int[] dest = Array.Empty<int>();
+
+            Assert.DoesNotThrow(() => Arrays.Copy(source, dest, 0));
+        }
+
+        #endregion Copy (Array-Array guard clauses)
+
+        #region Copy (Array-Array with indices guard clauses)
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_NullSourceArray()
+        {
+            int[] dest = new int[5];
+
+            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+                () => Arrays.Copy<int>(null, 0, dest, 0, 5));
+
+            Assert.AreEqual("sourceArray", exception.ParamName);
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_NullDestinationArray()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+
+            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+                () => Arrays.Copy(source, 0, null, 0, 5));
+
+            Assert.AreEqual("destinationArray", exception.ParamName);
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_NegativeLength()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+            int[] dest = new int[5];
+
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
+                () => Arrays.Copy(source, 0, dest, 0, -1));
+
+            Assert.AreEqual("length", exception.ParamName);
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_NegativeSourceIndex()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+            int[] dest = new int[5];
+
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
+                () => Arrays.Copy(source, -1, dest, 0, 1));
+
+            Assert.AreEqual("sourceIndex", exception.ParamName);
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_NegativeDestinationIndex()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+            int[] dest = new int[5];
+
+            ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
+                () => Arrays.Copy(source, 0, dest, -1, 1));
+
+            Assert.AreEqual("destinationIndex", exception.ParamName);
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_SourceRangeExceedsArray()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+            int[] dest = new int[5];
+
+            Assert.Throws<ArgumentException>(
+                () => Arrays.Copy(source, 3, dest, 0, 3));
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_DestinationRangeExceedsArray()
+        {
+            int[] source = { 1, 2, 3, 4, 5 };
+            int[] dest = new int[5];
+
+            Assert.Throws<ArgumentException>(
+                () => Arrays.Copy(source, 0, dest, 3, 3));
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_ZeroLength_AtEndOfArrays()
+        {
+            int[] source = { 1, 2, 3 };
+            int[] dest = new int[3];
+
+            Assert.DoesNotThrow(() => Arrays.Copy(source, source.Length, dest, dest.Length, 0));
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_ZeroLength_BeyondEndOfSourceArray()
+        {
+            int[] source = { 1, 2, 3 };
+            int[] dest = new int[3];
+
+            Assert.Throws<ArgumentException>(
+                () => Arrays.Copy(source, source.Length + 1, dest, 0, 0));
+        }
+
+        [Test, LuceneNetSpecific]
+        public void Copy_WithIndices_ZeroLength_BeyondEndOfDestinationArray()
+        {
+            int[] source = { 1, 2, 3 };
+            int[] dest = new int[3];
+
+            Assert.Throws<ArgumentException>(
+                () => Arrays.Copy(source, 0, dest, dest.Length + 1, 0));
+        }
+
+        #endregion Copy (Array-Array with indices guard clauses)
+
+
         [Test, LuceneNetSpecific]
         public void CopyOf_Int32Array()
         {
