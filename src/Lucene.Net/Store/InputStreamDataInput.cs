@@ -65,16 +65,30 @@ namespace Lucene.Net.Store
             return (byte)v;
         }
 
-        // LUCENENET: Use Span<byte> instead of byte[] for better compatibility.
+        public override void ReadBytes(byte[] b, int offset, int len)
+        {
+            while (len > 0)
+            {
+                int cnt = _is.Read(b, offset, len);
+                if (cnt <= 0) // LUCENENET: .NET requires the check to include 0, since it can return 0 if no bytes are available and the end of the stream has not been reached.
+                {
+                    // Partially read the input, but no more data available in the stream.
+                    throw EOFException.Create();
+                }
+                len -= cnt;
+                offset += cnt;
+            }
+        }
+
+        // LUCENENET: This duplication is intentional for performance reasons.
         public override void ReadBytes(Span<byte> destination)
         {
             int offset = 0;
             int len = destination.Length;
             while (len > 0)
             {
-                //int cnt = _is.Read(b, offset, len);
                 int cnt = _is.Read(destination.Slice(offset, len));
-                if (cnt < 0)
+                if (cnt <= 0) // LUCENENET: .NET requires the check to include 0, since it can return 0 if no bytes are available and the end of the stream has not been reached.
                 {
                     // Partially read the input, but no more data available in the stream.
                     throw EOFException.Create();
