@@ -45,6 +45,46 @@ namespace Lucene.Net.Index
     public class TestIndexFileDeleter : LuceneTestCase
     {
         [Test]
+        public void TestMissingFileIsNotRetriedAfterDeleteFailure()
+        {
+            using var dir = new DeletePendingDirectory(NewDirectory());
+            using (var writer = new IndexWriter(dir, NewIndexWriterConfig(TEST_VERSION_CURRENT, new MockAnalyzer(Random))))
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    AddDoc(writer, i);
+                    writer.Commit();
+                }
+                Assert.IsNotNull(dir.FirstDeletedFile);
+                Assert.AreEqual(2, dir.Attempts);
+            }
+        }
+
+        private sealed class DeletePendingDirectory : Lucene.Net.Store.FilterDirectory
+        {
+            public string FirstDeletedFile { get; private set; }
+            public int Attempts { get; private set; }
+
+            public DeletePendingDirectory(Directory inner) : base(inner) { }
+
+            public override void DeleteFile(string name)
+            {
+                if (name == FirstDeletedFile)
+                {
+                    Attempts++;
+                    throw new System.IO.FileNotFoundException(name);
+                }
+                m_input.DeleteFile(name);
+                if (FirstDeletedFile is null)
+                {
+                    FirstDeletedFile = name;
+                    Attempts++;
+                    throw new System.IO.IOException("Simulated pending delete");
+                }
+            }
+        }
+
+        [Test]
         public virtual void TestDeleteLeftoverFiles()
         {
             Directory dir = NewDirectory();

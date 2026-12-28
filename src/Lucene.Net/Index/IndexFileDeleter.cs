@@ -471,7 +471,7 @@ namespace Lucene.Net.Index
                     {
                         infoStream.Message("IFD", "delete pending file " + oldDeletable[i]);
                     }
-                    DeleteFile(oldDeletable[i]);
+                    DeleteFile(oldDeletable[i], isPending: true);
                 }
             }
         }
@@ -674,7 +674,7 @@ namespace Lucene.Net.Index
             }
         }
 
-        internal void DeleteFile(string fileName)
+        internal void DeleteFile(string fileName, bool isPending = false)
         {
             if (Debugging.AssertsEnabled) Debugging.Assert(IsLocked);
             EnsureOpen();
@@ -686,6 +686,10 @@ namespace Lucene.Net.Index
                 }
                 directory.DeleteFile(fileName);
             } // if delete fails
+            catch (Exception e) when (isPending && e.IsNoSuchFileExceptionOrFileNotFoundException())
+            {
+                // A pending delete may have completed since the previous attempt.
+            }
             catch (Exception e) when (e.IsIOException())
             {
                 // Some operating systems (e.g. Windows) don't
