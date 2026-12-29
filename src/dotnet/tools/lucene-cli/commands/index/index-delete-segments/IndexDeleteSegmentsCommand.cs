@@ -1,6 +1,5 @@
 using Lucene.Net.Index;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Lucene.Net.Cli
 {
@@ -48,18 +47,17 @@ namespace Lucene.Net.Cli
                 return 1;
             }
 
-            var args = new List<string>() { cmd.GetNonNullArguments()[0] };
+            var args = new List<string>() { cmd.GetNonNullArguments()[0], "-d" };
             var segmentsArgument = cmd.GetArgument<SegmentsArgument>();
             if (segmentsArgument != null)
             {
                 foreach (var segment in segmentsArgument.Values)
                 {
-                    args.Add("-d");
                     args.Add(segment);
                 }
             }
 
-            cmd.Main(cmd.GetNonNullArguments().Union(new string[] { "-d" }).ToArray());
+            cmd.Main(args.ToArray());
             return 0;
         }
     }

@@ -39,13 +39,13 @@ namespace Lucene.Net.Cli.Commands
             return new List<Arg[]>()
             {
                 new Arg[] { new Arg(inputPattern: @"C:\lucene-temp", output: new string[] { @"C:\lucene-temp" }) },
+                new Arg[] { new Arg(inputPattern: "", output: new string[] { "-d"}) },
                 new Arg[] {
                     new Arg(inputPattern: "_seg1", output: new string[] { "_seg1" }),
                     new Arg(inputPattern: "_seg1 _seg2", output: new string[] { "_seg1", "_seg2" }),
                     new Arg(inputPattern: "_seg1 _seg2 _seg3", output: new string[] { "_seg1", "_seg2", "_seg3" }),
                     new Arg(inputPattern: "_seg1 _seg2 _seg3 _seg4", output: new string[] { "_seg1", "_seg2", "_seg3", "_seg4" }),
                 },
-                new Arg[] { new Arg(inputPattern: "", output: new string[] { "-d"}) }
             };
         }
 
